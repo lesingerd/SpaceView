@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Windows.Threading;
+using SpaceView.Core;
 using SpaceView.Native;
 
 namespace SpaceView;
@@ -15,7 +16,13 @@ public sealed class TrayIconManager : IDisposable
     private readonly Action _rescanAction;
     private readonly Action _exitApplicationAction;
 
-    private TrayHoverWindow? _hoverWindow;
+    internal static readonly TimeSpan PopupRetryDelay = TimeSpan.FromSeconds(5);
+
+    private readonly Func<IHoverPopup> _popupFactory;
+    private readonly Func<DateTime> _utcNow;
+    private DateTime _popupRetryNotBefore = DateTime.MinValue;
+
+    private IHoverPopup? _hoverWindow;
     private readonly DispatcherTimer _hoverWatchTimer;
     private NtfsNative.POINT _hoverAnchorPoint;
     private DateTime _lastHoverRefresh = DateTime.MinValue;
@@ -28,7 +35,20 @@ public sealed class TrayIconManager : IDisposable
         Action toggleMainWindowAction,
         Action rescanAction,
         Action exitApplicationAction)
+        : this(toggleMainWindowAction, rescanAction, exitApplicationAction, () => new TrayHoverWindow(), () => DateTime.UtcNow)
     {
+    }
+
+    /// <summary>Lets tests supply the popup and the clock.</summary>
+    internal TrayIconManager(
+        Action toggleMainWindowAction,
+        Action rescanAction,
+        Action exitApplicationAction,
+        Func<IHoverPopup> popupFactory,
+        Func<DateTime> utcNow)
+    {
+        _popupFactory = popupFactory;
+        _utcNow = utcNow;
         _toggleMainWindowAction = toggleMainWindowAction;
         _rescanAction = rescanAction;
         _exitApplicationAction = exitApplicationAction;
@@ -71,62 +91,109 @@ public sealed class TrayIconManager : IDisposable
 
     public Icon AppIcon => _customIcon;
 
-    private void OnNotifyIconMouseMove(object? sender, MouseEventArgs e)
+    /// <summary>
+    /// Runs on every mouse move over the tray icon, from inside WinForms' window procedure: nothing may escape it.
+    /// If the popup cannot be created, shown or refreshed (for example Windows refuses a window class with
+    /// "Not enough memory resources"), the error is logged once, the popup is discarded and no new attempt is made for
+    /// <see cref="PopupRetryDelay"/>, so continuous mouse moves neither flood the log nor retry on every message.
+    /// </summary>
+    internal void OnNotifyIconMouseMove(object? sender, MouseEventArgs e)
     {
-        NtfsNative.GetCursorPos(out _hoverAnchorPoint);
+        if (_utcNow() < _popupRetryNotBefore)
+            return;
 
-        if (_hoverWindow == null)
+        try
         {
-            _hoverWindow = new TrayHoverWindow();
-        }
+            NtfsNative.GetCursorPos(out _hoverAnchorPoint);
 
-        if (!_hoverWindow.IsVisible)
-        {
-            _hoverWindow.Show();
-            _hoverWindow.RefreshAndPositionNearCursor();
-            _lastHoverRefresh = DateTime.UtcNow;
-            _hoverWatchTimer.Start();
+            _hoverWindow ??= _popupFactory();
+
+            if (!_hoverWindow.IsVisible)
+            {
+                _hoverWindow.Show();
+                _hoverWindow.RefreshAndPositionNearCursor();
+                _lastHoverRefresh = _utcNow();
+                _hoverWatchTimer.Start();
+            }
+            else if ((_utcNow() - _lastHoverRefresh).TotalSeconds > 2.5)
+            {
+                _hoverWindow.RefreshAndPositionNearCursor();
+                _lastHoverRefresh = _utcNow();
+            }
         }
-        else if ((DateTime.UtcNow - _lastHoverRefresh).TotalSeconds > 2.5)
+        catch (Exception ex)
         {
-            _hoverWindow.RefreshAndPositionNearCursor();
-            _lastHoverRefresh = DateTime.UtcNow;
+            DiscardPopupAfterFailure("Tray popup failed", ex, retryLater: true);
         }
     }
 
-    private void OnHoverWatchTimerTick(object? sender, EventArgs e)
+    internal void OnHoverWatchTimerTick(object? sender, EventArgs e)
     {
-        if (_hoverWindow == null || !_hoverWindow.IsVisible)
+        try
         {
-            _hoverWatchTimer.Stop();
-            return;
-        }
-
-        if ( NtfsNative.GetCursorPos(out var pt))
-        {
-            if (!_hoverWindow.IsPointNearWindowOrAnchor(pt, _hoverAnchorPoint))
+            if (_hoverWindow == null || !_hoverWindow.IsVisible)
             {
-                HideHoverPopup();
+                _hoverWatchTimer.Stop();
+                return;
             }
+
+            if (NtfsNative.GetCursorPos(out var pt))
+            {
+                if (!_hoverWindow.IsPointNearWindowOrAnchor(pt, _hoverAnchorPoint))
+                {
+                    HideHoverPopup();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            DiscardPopupAfterFailure("Tray popup watch failed", ex, retryLater: true);
         }
     }
 
     public void HideHoverPopup()
     {
-        _hoverWatchTimer.Stop();
-        if (_hoverWindow is { IsVisible: true })
+        try
         {
-            _hoverWindow.Hide();
+            _hoverWatchTimer.Stop();
+            if (_hoverWindow is { IsVisible: true })
+            {
+                _hoverWindow.Hide();
+            }
+        }
+        catch (Exception ex)
+        {
+            DiscardPopupAfterFailure("Hiding the tray popup failed", ex, retryLater: false);
         }
     }
 
-    private void OnNotifyIconMouseClick(object? sender, MouseEventArgs e)
+    internal void OnNotifyIconMouseClick(object? sender, MouseEventArgs e)
     {
         if (e.Button == MouseButtons.Left)
         {
-            HideHoverPopup();
+            HideHoverPopup(); // never throws, so the toggle below always runs
             _toggleMainWindowAction();
         }
+    }
+
+    /// <summary>Logs the failure, stops the timer and drops the popup (a new one is made on the next attempt).</summary>
+    private void DiscardPopupAfterFailure(string what, Exception ex, bool retryLater)
+    {
+        AppLog.Error(what, ex);
+
+        try { _hoverWatchTimer.Stop(); }
+        catch { /* best effort */ }
+
+        IHoverPopup? broken = _hoverWindow;
+        _hoverWindow = null;
+        if (broken != null)
+        {
+            try { broken.Close(); }
+            catch { /* it is being thrown away anyway */ }
+        }
+
+        if (retryLater)
+            _popupRetryNotBefore = _utcNow() + PopupRetryDelay;
     }
 
     private static Icon CreateStorageTrayIcon()

@@ -6,7 +6,7 @@ using SpaceView.Native;
 
 namespace SpaceView;
 
-public partial class TrayHoverWindow : Window
+public partial class TrayHoverWindow : Window, IHoverPopup
 {
     public TrayHoverWindow()
     {

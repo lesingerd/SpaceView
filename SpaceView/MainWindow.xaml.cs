@@ -228,6 +228,8 @@ public partial class MainWindow : Window
 
         Loaded += (_, _) =>
         {
+            App.MarkStartupComplete();
+
             // Open the drive dropdown on initial launch so the user immediately sees drives to select
             // (not when this is a relaunch that restores a list of drives)
             if (App.StartupOptions.Drives.Count == 0)

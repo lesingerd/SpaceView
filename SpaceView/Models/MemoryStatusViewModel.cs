@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Windows.Media;
-using Color = System.Windows.Media.Color;
 using SpaceView.Core;
 using SpaceView.Native;
 
@@ -65,25 +64,13 @@ public sealed class MemoryStatusViewModel
         CommitLimitText = $"/ {SizeFormatter.FormatBytes(CommitLimitBytes)}";
         PeakText = $"Peak {SizeFormatter.FormatBytes(CommitPeakBytes)}";
 
-        UsedBrush = Frozen(ThresholdColor(InUsePercentage));
-        CommitBrush = Frozen(ThresholdColor(CommitPercentage));
-        CachedBrush = Frozen(Color.FromRgb(71, 85, 105)); // #475569
+        UsedBrush = UsageBrushes.ForDriveUsage(InUsePercentage);
+        CommitBrush = UsageBrushes.ForDriveUsage(CommitPercentage);
+        CachedBrush = UsageBrushes.Cached;
     }
 
     private static double ToPercentage(long value, long whole) =>
         whole > 0 ? Math.Clamp((double)value / whole * 100.0, 0.0, 100.0) : 0.0;
-
-    private static Color ThresholdColor(double percent) =>
-        percent >= 90.0 ? Color.FromRgb(239, 68, 68)
-        : percent >= 75.0 ? Color.FromRgb(245, 158, 11)
-        : Color.FromRgb(56, 189, 248);
-
-    private static SolidColorBrush Frozen(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
-    }
 
     /// <summary>Reads the current figures from the system; null when the call fails.</summary>
     public static MemoryStatusViewModel? TryRead()

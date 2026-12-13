@@ -60,6 +60,7 @@ public partial class App : System.Windows.Application
     }
 
     private volatile bool _startupComplete;
+    private bool _startupFailed; // UI thread only
 
     /// <summary>Called when the main window has finished loading; later UI errors are survivable.</summary>
     internal static void MarkStartupComplete()
@@ -87,6 +88,9 @@ public partial class App : System.Windows.Application
                 return false; // not handled: the process ends, as it would without the handler
 
             case UiErrorAction.FailStartup:
+                if (_startupFailed)
+                    return true; // the message box below pumps messages: an error raised meanwhile is only logged
+                _startupFailed = true;
                 try
                 {
                     System.Windows.MessageBox.Show(UiErrorPolicy.StartupFailureMessage(ex), "SpaceView",

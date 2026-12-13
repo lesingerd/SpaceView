@@ -29,9 +29,10 @@ internal static class UiErrorPolicy
     /// <summary>The text of the message box shown when SpaceView cannot start.</summary>
     public static string StartupFailureMessage(Exception ex)
     {
-        string reason = ex.Message;
-        string text = $"SpaceView could not start.\n\n{reason}";
-        if (reason.Contains("memory resources", StringComparison.OrdinalIgnoreCase))
+        // A failure in the main window's constructor arrives wrapped in a XamlParseException that only says "a constructor failed"
+        Exception cause = ex.GetBaseException();
+        string text = $"SpaceView could not start.\n\n{cause.Message}";
+        if (cause is System.ComponentModel.Win32Exception { NativeErrorCode: 8 }) // ERROR_NOT_ENOUGH_MEMORY, in any language
             text += "\n\nRestarting Windows usually fixes this.";
         return text + "\n\nDetails are in spaceview.log.";
     }

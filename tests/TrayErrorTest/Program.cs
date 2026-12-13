@@ -301,9 +301,13 @@ internal static class Program
             string mem = UiErrorPolicy.StartupFailureMessage(
                 new Win32Exception(8, "Not enough memory resources are available to process this command"));
             string other = UiErrorPolicy.StartupFailureMessage(new InvalidOperationException("Something else broke"));
+            string wrapped = UiErrorPolicy.StartupFailureMessage(new InvalidOperationException("The invocation of the constructor failed",
+                new Win32Exception(8, "Not enough memory resources are available to process this command")));
             return mem.Contains("could not start", StringComparison.OrdinalIgnoreCase) &&
                    mem.Contains("Not enough memory resources", StringComparison.Ordinal) &&
                    mem.Contains("Restarting Windows", StringComparison.Ordinal) &&
+                   wrapped.Contains("Not enough memory resources", StringComparison.Ordinal) &&
+                   wrapped.Contains("Restarting Windows", StringComparison.Ordinal) &&
                    other.Contains("Something else broke", StringComparison.Ordinal) &&
                    !other.Contains("Restarting Windows", StringComparison.Ordinal);
         });

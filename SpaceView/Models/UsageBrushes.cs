@@ -30,8 +30,8 @@ internal static class UsageBrushes
     /// <summary>Creates every shared brush. Call on the UI thread at startup, before any background work starts.</summary>
     public static void Initialize()
     {
-        // Touching a static member runs the static initialiser, which creates all the brushes.
-        _ = DriveLow;
+        // Explicit, because an otherwise unused read of a static field may be optimised away
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(UsageBrushes).TypeHandle);
     }
 
     public static SolidColorBrush ForDriveUsage(double usedPercent) =>

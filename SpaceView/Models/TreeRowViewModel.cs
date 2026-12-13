@@ -3,17 +3,11 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 using SpaceView.Core;
-using Color = System.Windows.Media.Color;
 
 namespace SpaceView.Models;
 
 public sealed class TreeRowViewModel : INotifyPropertyChanged, ILiveRow
 {
-    private static readonly SolidColorBrush HighUsageBrush = CreateFrozenBrush(244, 63, 94);    // Rose
-    private static readonly SolidColorBrush MedHighUsageBrush = CreateFrozenBrush(245, 158, 11); // Amber
-    private static readonly SolidColorBrush MedUsageBrush = CreateFrozenBrush(56, 189, 248);     // Sky Blue
-    private static readonly SolidColorBrush LowUsageBrush = CreateFrozenBrush(52, 211, 153);     // Emerald
-
     private readonly FileSystemStore? _store; // null for a drive's root row, which always follows its session's current store
     private bool _isExpanded;
     private long _size;
@@ -241,10 +235,7 @@ public sealed class TreeRowViewModel : INotifyPropertyChanged, ILiveRow
     public string FileCountText => IsDirectory ? _fileCount.ToString("N0") : "—";
     public string FolderCountText => IsDirectory ? _folderCount.ToString("N0") : "—";
 
-    public SolidColorBrush PercentBarBrush =>
-        _percentOfParent >= 50.0 ? HighUsageBrush :
-        _percentOfParent >= 25.0 ? MedHighUsageBrush :
-        _percentOfParent >= 10.0 ? MedUsageBrush : LowUsageBrush;
+    public SolidColorBrush PercentBarBrush => UsageBrushes.ForPercentOfParent(_percentOfParent);
 
     /// <summary>
     /// The row of a drive: depth 0, node 0 of the session's store. It exists from the moment the drive is added (before
@@ -407,13 +398,6 @@ public sealed class TreeRowViewModel : INotifyPropertyChanged, ILiveRow
         Name = _isLoadingChildren
             ? "… loading more items…"
             : $"… {_remaining:N0} more items (click to show more)";
-    }
-
-    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

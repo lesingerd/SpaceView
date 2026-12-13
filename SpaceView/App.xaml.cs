@@ -14,6 +14,9 @@ public partial class App : System.Windows.Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Create the shared brushes here, on the UI thread, before anything starts background work
+        UsageBrushes.Initialize();
+
         StartupOptions = StartupOptions.Parse(e.Args);
 
         // Register the safety nets first so a failure while the window is built is logged too

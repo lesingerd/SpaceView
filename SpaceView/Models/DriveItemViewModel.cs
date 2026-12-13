@@ -1,7 +1,5 @@
 using System.IO;
-using System.Windows.Media;
 using SpaceView.Core;
-using Color = System.Windows.Media.Color;
 
 namespace SpaceView.Models;
 
@@ -21,7 +19,7 @@ public sealed class DriveItemViewModel
     public string UsageSummary { get; }
     public string TrayFreeSummary { get; }
     public string UsedVsTotalText { get; }
-    public SolidColorBrush BarBrush { get; }
+    public System.Windows.Media.SolidColorBrush BarBrush => UsageBrushes.ForDriveUsage(UsedPercentage);
 
     public DriveItemViewModel(DriveInfo drive)
     {
@@ -59,15 +57,6 @@ public sealed class DriveItemViewModel
         UsageSummary = $"{SizeFormatter.FormatBytes(UsedSpace)} used of {SizeFormatter.FormatBytes(TotalSize)} ({SizeFormatter.FormatBytes(FreeSpace)} free)";
         TrayFreeSummary = $"{SizeFormatter.FormatBytes(FreeSpace)} free ({FreePercentage:0.0}%)";
         UsedVsTotalText = $"{UsedPercentage:0.0}% used  •  {SizeFormatter.FormatBytes(FreeSpace)} / {SizeFormatter.FormatBytes(TotalSize)} free";
-
-        Color color = UsedPercentage >= 90.0
-            ? Color.FromRgb(239, 68, 68)   // Coral red when >= 90%
-            : UsedPercentage >= 75.0
-                ? Color.FromRgb(245, 158, 11) // Amber when >= 75%
-                : Color.FromRgb(56, 189, 248); // Sky cyan-blue when healthy
-
-        BarBrush = new SolidColorBrush(color);
-        BarBrush.Freeze();
     }
 
     /// <summary>How long one enumeration waits for the drives to answer before reporting the slow ones as unresponsive.</summary>

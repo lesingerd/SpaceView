@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AtomLeakTest" />
+    <InternalsVisibleTo Include="DriveTrendTest" />
     <InternalsVisibleTo Include="TrayErrorTest" />
   </ItemGroup>
 

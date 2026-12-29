@@ -37,11 +37,13 @@ public partial class App : System.Windows.Application
 
         base.OnStartup(e);
         PageFileViewModel.StartBackgroundRefresh();
+        FreeSpaceMonitor.Shared.Start();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         PageFileViewModel.StopBackgroundRefresh();
+        FreeSpaceMonitor.Shared.Stop();
         AppLog.Info($"SpaceView exiting (exit code {e.ApplicationExitCode})");
         base.OnExit(e);
     }

@@ -1,0 +1,33 @@
+<Window x:Class="SpaceView.FreeSpaceNoticeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SpaceView free space"
+        SizeToContent="WidthAndHeight"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        IsHitTestVisible="False"
+        ResizeMode="NoResize">
+    <!-- Right aligned: should Windows make the window wider than the strip, the strip still sits at the right edge -->
+    <Border Background="#111827"
+            BorderBrush="#334155"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="10,5,10,6"
+            MaxWidth="300"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom">
+        <StackPanel>
+            <StackPanel x:Name="LinesPanel"/>
+            <TextBlock x:Name="DetailText"
+                       Foreground="#94A3B8"
+                       FontSize="10.5"
+                       TextTrimming="CharacterEllipsis"
+                       Visibility="Collapsed"/>
+        </StackPanel>
+    </Border>
+</Window>

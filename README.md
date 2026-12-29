@@ -33,6 +33,9 @@ When launched, SpaceView presents a drive selector drop-down displaying all read
   - Queries the NTFS USN Journal (`FSCTL_QUERY_USN_JOURNAL`) prior to scanning and continuously tails `FSCTL_READ_USN_JOURNAL` (`USN_RECORD_V2`) records in the background (with automatic fallback to `FileSystemWatcher` when running unprivileged or on non-NTFS volumes).
   - Propagates file creations, deletions, renames, and size changes up the parent directory chain in $O(\text{depth})$ time and updates the visible tree and percentages live.
   - While a drive is scanned, the journal is read in the background and the changes are buffered in memory, so a small, busy journal (such as the system volume's) can wrap during a long scan without losing anything; they are applied to the new tree when the scan finishes. If the buffer overflows or the journal wraps anyway, the drive is marked stale.
+- **Drive Trends & Free Space Notices**:
+  - Each fixed or removable drive card in the hover popup shows how used space changed over the last 5 minutes and hour, with a small graph of the hour.
+  - After a large shift in free space settles (0.1% of the drive, at least 1 GB and at most 5 GB), a small strip above the tray says how much and when, then hides itself. It is skipped over full-screen apps and presentations.
 - **System Tray Application & Custom Hover Popup**:
   - Minimizes cleanly to the Windows System Tray.
   - **Hover Popup**: Hovering over the tray icon displays a sleek non-activating popup card showing all current drives, free space, free/used percentages, and color-coded graphical bars.

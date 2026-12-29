@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using SpaceView.Core;
 using SpaceView.Models;
 using SpaceView.Native;
 
@@ -9,27 +10,100 @@ namespace SpaceView;
 public partial class TrayHoverWindow : Window, IHoverPopup
 {
     public TrayHoverWindow()
+        : this(FreeSpaceHistory.Shared)
     {
+    }
+
+    /// <summary>Lets tests supply the history.</summary>
+    internal TrayHoverWindow(FreeSpaceHistory history)
+    {
+        _history = history;
         InitializeComponent();
 
         _memoryTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _memoryTimer.Tick += (_, _) => ShowMemory();
+        _trendTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TrendRefreshInterval };
+        _trendTimer.Tick += (_, _) => RefreshTrends();
         // Nothing runs while the popup is closed
         IsVisibleChanged += (_, e) =>
         {
             if ((bool)e.NewValue)
+            {
                 _memoryTimer.Start();
+                _trendTimer.Start();
+            }
             else
+            {
                 _memoryTimer.Stop();
+                _trendTimer.Stop();
+                _trendsReadAt = null; // read afresh at the next opening
+            }
         };
     }
 
     private readonly DispatcherTimer _memoryTimer;
 
-    /// <summary>Reads the memory figures (a call of microseconds) and rebinds the section; hides it when the read fails.</summary>
-    private void ShowMemory()
+    private static readonly TimeSpan TrendRefreshInterval = TimeSpan.FromSeconds(10);
+    private readonly DispatcherTimer _trendTimer;
+    private readonly FreeSpaceHistory _history;
+    // One row per drive letter, kept for the life of the popup and updated in place
+    private readonly Dictionary<string, DriveTrendViewModel> _trends = new(StringComparer.OrdinalIgnoreCase);
+    private long? _trendsReadAt;
+
+    /// <summary>Gives each sampled drive its trend row, then binds the list.</summary>
+    private void ShowDrives(IReadOnlyList<DriveItemViewModel> drives)
     {
-        MemoryStatusViewModel? status = MemoryStatusViewModel.TryRead();
+        foreach (DriveItemViewModel drive in drives)
+        {
+            if (!drive.IsTrendSampled)
+            {
+                drive.Trend = null;
+                continue;
+            }
+
+            if (!_trends.TryGetValue(drive.Name, out DriveTrendViewModel? row))
+            {
+                _trends[drive.Name] = row = new DriveTrendViewModel();
+                row.Update(_history.TryGetTrend(drive.Name));
+            }
+            drive.Trend = row;
+        }
+
+        DrivesItemsControl.ItemsSource = drives;
+    }
+
+    /// <summary>Updates the trend rows, at most every 10 seconds while the popup stays open.</summary>
+    private void RefreshTrends()
+    {
+        long now = Environment.TickCount64;
+        if (_trendsReadAt is { } last && now - last < TrendRefreshInterval.TotalMilliseconds - 500)
+            return;
+        _trendsReadAt = now;
+
+        try
+        {
+            foreach (var (name, row) in _trends)
+                row.Update(_history.TryGetTrend(name));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Updating the drive trends failed", ex);
+        }
+    }
+
+    /// <summary>Fills the popup with the given figures without reading anything from the system (for rendering tests).</summary>
+    internal void ShowSample(IReadOnlyList<DriveItemViewModel> drives, MemoryStatusViewModel memory, IReadOnlyList<PageFileViewModel> pageFiles)
+    {
+        ShowDrives(drives);
+        ShowMemory(memory);
+        ShowPageFiles(pageFiles);
+    }
+
+    /// <summary>Reads the memory figures (a call of microseconds) and rebinds the section; hides it when the read fails.</summary>
+    private void ShowMemory() => ShowMemory(MemoryStatusViewModel.TryRead());
+
+    private void ShowMemory(MemoryStatusViewModel? status)
+    {
         if (status == null)
         {
             MemorySection.Visibility = Visibility.Collapsed;
@@ -46,7 +120,8 @@ public partial class TrayHoverWindow : Window, IHoverPopup
     /// </summary>
     public void RefreshAndPositionNearCursor()
     {
-        DrivesItemsControl.ItemsSource = DriveItemViewModel.LastResult.Drives;
+        RefreshTrends();
+        ShowDrives(DriveItemViewModel.LastResult.Drives);
         ShowPageFiles(PageFileViewModel.LastResult);
         ShowMemory();
         PositionNearCursor();
@@ -69,7 +144,7 @@ public partial class TrayHoverWindow : Window, IHoverPopup
             if (!IsVisible)
                 return;
 
-            DrivesItemsControl.ItemsSource = result.Drives;
+            ShowDrives(result.Drives);
             PositionNearCursor();
         }
         catch

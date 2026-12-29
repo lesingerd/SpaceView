@@ -21,15 +21,25 @@ public sealed class DriveItemViewModel
     public string UsedVsTotalText { get; }
     public System.Windows.Media.SolidColorBrush BarBrush => UsageBrushes.ForDriveUsage(UsedPercentage);
 
-    public DriveItemViewModel(DriveInfo drive)
-    {
-        DriveInfo = drive;
-        Name = drive.Name;
+    /// <summary>Fixed and removable drives have their free space sampled, and so a trend row in the tray popup.</summary>
+    public bool IsTrendSampled { get; }
+    /// <summary>The popup's trend row for this drive (set by the popup, on the UI thread; null: no row).</summary>
+    public DriveTrendViewModel? Trend { get; set; }
+    public System.Windows.Visibility TrendVisibility =>
+        Trend == null ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
 
+    public DriveItemViewModel(DriveInfo drive)
+        : this(drive, ReadFacts(drive))
+    {
+    }
+
+    private static (string Label, string Format, long Total, long Free, bool Sampled) ReadFacts(DriveInfo drive)
+    {
         string label = "Local Disk";
         string format = "Unknown";
         long total = 0;
         long free = 0;
+        bool sampled = false;
 
         try
         {
@@ -38,11 +48,23 @@ public sealed class DriveItemViewModel
             format = drive.DriveFormat;
             total = drive.TotalSize;
             free = drive.AvailableFreeSpace;
+            sampled = FreeSpaceMonitor.IsSampled(drive.DriveType);
         }
         catch
         {
             // Ignore partial drive metadata failures
         }
+
+        return (label, format, total, free, sampled);
+    }
+
+    /// <summary>From figures already read (also how tests make up drives).</summary>
+    internal DriveItemViewModel(DriveInfo drive, (string Label, string Format, long Total, long Free, bool Sampled) facts)
+    {
+        DriveInfo = drive;
+        Name = drive.Name;
+        var (label, format, total, free, sampled) = facts;
+        IsTrendSampled = sampled;
 
         VolumeLabel = label;
         DriveFormat = format;

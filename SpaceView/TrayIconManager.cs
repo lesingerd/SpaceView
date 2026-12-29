@@ -28,6 +28,9 @@ public sealed class TrayIconManager : IDisposable
     private DateTime _lastHoverRefresh = DateTime.MinValue;
     private bool _disposed;
 
+    private readonly FreeSpaceNotifier _notifier;
+    private readonly Dispatcher _uiDispatcher;
+
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
@@ -87,9 +90,19 @@ public sealed class TrayIconManager : IDisposable
             Interval = TimeSpan.FromMilliseconds(120)
         };
         _hoverWatchTimer.Tick += OnHoverWatchTimerTick;
+
+        _uiDispatcher = Dispatcher.CurrentDispatcher; // constructed on the UI thread
+        _notifier = new FreeSpaceNotifier(() => new FreeSpaceNoticeWindow(), NoticeSuppressReason);
+        FreeSpaceMonitor.Shared.ShiftCompleted += OnShiftCompleted;
     }
 
     public Icon AppIcon => _customIcon;
+
+    /// <summary>Raised by the monitor on a pool thread.</summary>
+    private void OnShiftCompleted(FreeSpaceShift shift) => _uiDispatcher.BeginInvoke(() => _notifier.Add(shift));
+
+    private string? NoticeSuppressReason() =>
+        _hoverWindow is { IsVisible: true } ? "the drive popup is open" : FreeSpaceNotifier.FullScreenReason();
 
     /// <summary>
     /// Runs on every mouse move over the tray icon, from inside WinForms' window procedure: nothing may escape it.
@@ -110,6 +123,7 @@ public sealed class TrayIconManager : IDisposable
 
             if (!_hoverWindow.IsVisible)
             {
+                _notifier.Dismiss(); // the popup covers the same corner
                 _hoverWindow.Show();
                 _hoverWindow.RefreshAndPositionNearCursor();
                 _lastHoverRefresh = _utcNow();
@@ -257,6 +271,9 @@ public sealed class TrayIconManager : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+
+        FreeSpaceMonitor.Shared.ShiftCompleted -= OnShiftCompleted;
+        _notifier.Dispose();
 
         _hoverWatchTimer.Stop();
         if (_hoverWindow != null)

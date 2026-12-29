@@ -1,6 +1,7 @@
 <Window x:Class="SpaceView.TrayHoverWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SpaceView"
         Title="SpaceView Drives"
         Width="370"
         SizeToContent="Height"
@@ -141,6 +142,35 @@
                                            Foreground="#94A3B8"
                                            FontSize="10.5"
                                            Margin="0,4,0,0"/>
+
+                                <!-- Trend: change over the last 5 minutes and hour, and a graph of the hour.
+                                     A fixed height, so the popup does not resize as history arrives. -->
+                                <Grid Height="18" Margin="0,3,0,0" Visibility="{Binding TrendVisibility}">
+                                    <Grid DataContext="{Binding Trend}">
+                                        <TextBlock Text="{Binding CollectingText, Mode=OneWay}"
+                                                   Visibility="{Binding CollectingVisibility}"
+                                                   Foreground="#94A3B8"
+                                                   FontSize="10.5"
+                                                   VerticalAlignment="Center"/>
+                                        <Grid Visibility="{Binding DataVisibility}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Foreground="#94A3B8"
+                                                       FontSize="10.5"
+                                                       Background="Transparent"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="Change in used space. + (amber): more used. − (green): freed."><Run Text="{Binding FirstLabel, Mode=OneWay}"/><Run Text="{Binding FirstAmount, Mode=OneWay}" Foreground="{Binding FirstBrush}"/><Run Text="{Binding Separator, Mode=OneWay}"/><Run Text="{Binding SecondLabel, Mode=OneWay}"/><Run Text="{Binding SecondAmount, Mode=OneWay}" Foreground="{Binding SecondBrush}"/></TextBlock>
+                                            <local:TrendSparkline Grid.Column="1"
+                                                                  Width="100" Height="18"
+                                                                  Margin="6,0,0,0"
+                                                                  Points="{Binding Points}"
+                                                                  ToolTip="Used space over the last hour."/>
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
